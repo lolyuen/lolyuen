@@ -1,0 +1,73 @@
+name: A-Commit
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  auto_commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: random quotes
+        id: quote
+        run: |
+          QUOTES=(
+            "🚀 Stay hungry, stay foolish. — Steve Jobs"
+            "💡 Imagination is more important than knowledge. — Albert Einstein"
+            "🌟 It always seems impossible until it is done. — Nelson Mandela"
+            "🔥 The secret of getting ahead is getting started. — Mark Twain"
+            "✨ Success is not final, failure is not fatal: it is the courage to continue that counts. — Winston Churchill"
+            "🌱 The future belongs to those who believe in the beauty of their dreams. — Eleanor Roosevelt"
+            "🎯 Do what you can, with what you have, where you are. — Theodore Roosevelt"
+            "🌊 In the middle of every difficulty lies opportunity. — Albert Einstein"
+            "⚡ Simplicity is the ultimate sophistication. — Leonardo da Vinci"
+            "🦋 Nothing will work unless you do. — Maya Angelou"
+          )
+
+          RANDOM_QUOTE="${QUOTES[$RANDOM % ${#QUOTES[@]}]}"
+          TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+
+          echo "[$TIMESTAMP] $RANDOM_QUOTE" >> auto-log.txt
+
+          RANDOM_QUOTE="$RANDOM_QUOTE" TIMESTAMP="$TIMESTAMP" python3 - << 'EOF'
+          import os, re
+
+          quote = os.environ["RANDOM_QUOTE"]
+          timestamp = os.environ["TIMESTAMP"]
+          readme_path = "README.md"
+
+          block = f"<!-- QUOTE:START -->\n> {quote}\n>\n> *Last updated: {timestamp}*\n<!-- QUOTE:END -->"
+
+          if os.path.exists(readme_path):
+              with open(readme_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+          else:
+              content = ""
+
+          pattern = r"<!-- QUOTE:START -->.*?<!-- QUOTE:END -->"
+          if re.search(pattern, content, flags=re.DOTALL):
+              new_content = re.sub(pattern, lambda _: block, content, flags=re.DOTALL)
+          else:
+              new_content = content.rstrip() + ("\n\n" if content.strip() else "") + block + "\n"
+
+          with open(readme_path, "w", encoding="utf-8") as f:
+              f.write(new_content)
+          EOF
+
+          echo "message=$RANDOM_QUOTE" >> $GITHUB_OUTPUT
+
+      - name: Commit and push
+        run: |
+          git config --local user.name "lolyuen"
+          git config --local user.email "williamfernando480@gmail.com"
+          git add auto-log.txt README.md
+          git commit -m "${{ steps.quote.outputs.message }}"
+          git push
